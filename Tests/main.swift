@@ -1,7 +1,7 @@
 import CoreGraphics
 import Foundation
 
-let pack = try Pack.read(URL(fileURLWithPath: "Resources/Dogs/Cana/manifest.json"))
+let pack = try Pack.read(URL(fileURLWithPath: "Resources/Pets/Cana/manifest.json"))
 precondition(pack.frame(.right,0.095).index == 1)
 precondition(pack.frame(.right,0.38).index == 0)
 var chase = Chase()
@@ -23,4 +23,11 @@ step(17,600,590)
 precondition(chase.pose == .up)
 step(18,-999,-199,click:true)
 precondition(chase.pose == .click)
+step(19,800,300)
+step(20,200,300)
+precondition(chase.pose == .left)
+step(21,250,-190)
+precondition(chase.pose == .down)
+for _ in 0..<20 { step(22,250,-190) }
+precondition(chase.pose == .idle)
 print("Core tests passed")

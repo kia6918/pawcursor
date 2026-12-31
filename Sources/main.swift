@@ -12,7 +12,7 @@ final class Sprite: NSView {
         tiles.removeAll()
         current = nil
         needsDisplay = true
-        let dir = Bundle.main.resourceURL!.appendingPathComponent("Dogs/\(name)")
+        let dir = Bundle.main.resourceURL!.appendingPathComponent("Pets/\(name)")
         do {
             let p = try Pack.read(dir.appendingPathComponent("manifest.json"))
             for (key, g) in p.images {
@@ -72,7 +72,8 @@ final class Controller: NSObject, NSApplicationDelegate {
     var last = 0.0
     var pressed = false
     var hidden = false, paused = false
-    var dog = "Cana", size = 80.0, speed = 10.0
+    let pets = ["Cana", "Pika", "Hali", "Elba", "Java", "Brownie", "Simba", "Dubai"]
+    var pet = "Cana", size = 80.0, speed = 10.0
     let smoke = CommandLine.arguments.contains("--smoke-test")
 
     func applicationDidFinishLaunching(_ notification: Notification) {
@@ -86,23 +87,40 @@ final class Controller: NSObject, NSApplicationDelegate {
         panel.contentView = sprite
         item = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
         item.button?.image = NSImage(systemSymbolName: "pawprint.fill", accessibilityDescription: "PawCursor")
-        sprite.load(dog)
+        sprite.load(pet)
         refresh()
         NotificationCenter.default.addObserver(self, selector: #selector(refresh),
             name: NSApplication.didChangeScreenParametersNotification, object: nil)
         if smoke {
             DispatchQueue.main.asyncAfter(deadline: .now()+0.6) { [self] in
                 precondition(panel.isVisible && panel.ignoresMouseEvents && chase.point != nil)
-                precondition(sprite.bounds.width == size)
-                if CommandLine.arguments.contains("--expect-pack") {
-                    precondition(sprite.current != nil && sprite.tiles["base"]?.count == 16)
+                func choose(_ name: String) {
+                    self.selectItem(self.item.menu!.item(withTitle: name)!)
                 }
-                paused = true
-                refresh()
-                precondition(timer == nil)
-                hidden = true
-                refresh()
-                precondition(!panel.isVisible)
+                precondition(pet == "Cana")
+                for name in pets {
+                    choose(name)
+                    precondition(pet == name && sprite.current != nil && sprite.tiles["base"]?.count == 16)
+                    for pose in Pose.allCases {
+                        var sample = Chase()
+                        sample.pose = pose
+                        sprite.render(sample, 0)
+                        let index = sprite.pack!.frame(pose, 0).index
+                        precondition(sprite.current === sprite.tiles["base"]?[index])
+                    }
+                }
+                for (name, width) in sizes {
+                    choose(name)
+                    precondition(sprite.bounds.width == width && panel.frame.width == width)
+                }
+                choose("Pause")
+                precondition(paused && timer == nil)
+                choose("Hide")
+                precondition(!panel.isVisible && timer == nil)
+                choose("Show")
+                precondition(panel.isVisible && paused && timer == nil)
+                choose("Resume")
+                precondition(!paused && timer != nil)
                 print("PawCursor smoke passed")
                 NSApp.terminate(nil)
             }
@@ -118,12 +136,12 @@ final class Controller: NSObject, NSApplicationDelegate {
             entry.target = self
             entry.state = checked ? .on : .off
         }
-        menu.addItem(withTitle: dog + (sprite.pack == nil ? " · Placeholder" : ""), action: nil, keyEquivalent: "")
+        menu.addItem(withTitle: pet + (sprite.pack == nil ? " · Placeholder" : ""), action: nil, keyEquivalent: "")
         add(hidden ? "Show" : "Hide")
         add(paused ? "Resume" : "Pause")
-        for group in [["Cana","Pika","Hali"],["Small","Medium","Large"],["Slow","Normal","Fast"]] {
+        for group in [pets,["Small","Medium","Large"],["Slow","Normal","Fast"]] {
             menu.addItem(.separator())
-            for name in group { add(name, name == dog || sizes[name] == size || speeds[name] == speed) }
+            for name in group { add(name, name == pet || sizes[name] == size || speeds[name] == speed) }
         }
         menu.addItem(.separator())
         add("Quit PawCursor")
@@ -143,7 +161,7 @@ final class Controller: NSObject, NSApplicationDelegate {
         case "Quit PawCursor": NSApp.terminate(nil); return
         case "Show","Hide": hidden.toggle()
         case "Pause","Resume": paused.toggle()
-        case "Cana","Pika","Hali": dog = title; sprite.load(dog)
+        case _ where pets.contains(title): pet = title; sprite.load(pet)
         default: size = sizes[title] ?? size; speed = speeds[title] ?? speed
         }
         refresh()
